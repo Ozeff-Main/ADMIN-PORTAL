@@ -664,6 +664,31 @@
                         </tbody>
                     </table>
                 </div>
+                <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-top: 30px; border-bottom: 2px solid var(--border); padding-bottom: 8px;">
+                    <div>
+                        <h3 style="margin:0; color: #0369a1;">✈️ Incoming Expat Employee — ID Process Status Counts per Section</h3>
+                        <span style="font-size:12px; color:var(--text-light);">Live breakdown from the <strong>Incoming Expat Employee Portal</strong> grouped by Section and ID Process Status.</span>
+                    </div>
+                    <button class="btn" style="padding: 6px 12px; font-size:12px; background-color: #0369a1;" onclick="loadIncomingExpatStatusCountsPerSection()">🔄 Refresh Expat Counts</button>
+                </div>
+                <div style="overflow-x: auto; margin-top: 12px;">
+                    <table id="ops-incoming-expat-status-table">
+                        <thead>
+                            <tr>
+                                <th style="background-color: #0369a1;">Section</th>
+                                <th style="background-color: #0369a1;">Checking</th>
+                                <th style="background-color: #0369a1;">For ID</th>
+                                <th style="background-color: #0369a1;">Completed</th>
+                                <th style="background-color: #0369a1;">VIP</th>
+                                <th style="background-color: #0369a1;">Cancel</th>
+                                <th style="background-color: #0369a1;">Total</th>
+                            </tr>
+                        </thead>
+                        <tbody id="ops-incoming-expat-status-table-body">
+                            <tr><td colspan="7">Loading incoming expat ID process counts...</td></tr>
+                        </tbody>
+                    </table>
+                </div>
             </div>
         </div>
 
@@ -3020,7 +3045,104 @@ ID NAME: ${rec.idName || "N/A"}`;
             }
         };
 
+        window.loadIncomingExpatStatusCountsPerSection = async function() {
+            const tbodyEl = document.getElementById('ops-incoming-expat-status-table-body');
+            if (!tbodyEl) return;
+            tbodyEl.innerHTML = `<tr><td colspan="7">Loading incoming expat ID process counts...</td></tr>`;
+
+            try {
+                const snap = await getDocs(collection(db, "incoming_expats"));
+                if (snap.empty) {
+                    tbodyEl.innerHTML = `<tr><td colspan="7" style="color:var(--text-light);">No records found in Incoming Expat Employee Portal.</td></tr>`;
+                    return;
+                }
+
+                const sectionStats = {};
+                const ensureSectionBucket = (sec) => {
+                    if (!sectionStats[sec]) {
+                        sectionStats[sec] = {
+                            CHECKING: 0,
+                            "FOR ID": 0,
+                            COMPLETED: 0,
+                            VIP: 0,
+                            CANCEL: 0,
+                            OTHER: 0
+                        };
+                    }
+                    return sectionStats[sec];
+                };
+
+                snap.forEach(docSnap => {
+                    const rec = docSnap.data() || {};
+                    const rawSec = String(rec.section || "").trim().toUpperCase();
+                    const sec = rawSec || "UNASSIGNED";
+                    const status = String(rec.idProcessStatus || "CHECKING").trim().toUpperCase();
+                    const bucket = ensureSectionBucket(sec);
+
+                    if (status === "CHECKING") bucket.CHECKING += 1;
+                    else if (status === "FOR ID") bucket["FOR ID"] += 1;
+                    else if (status === "COMPLETED") bucket.COMPLETED += 1;
+                    else if (status === "VIP") bucket.VIP += 1;
+                    else if (status === "CANCEL" || status === "CANCELLED") bucket.CANCEL += 1;
+                    else bucket.OTHER += 1;
+                });
+
+                const sections = Object.keys(sectionStats).sort();
+                if (sections.length === 0) {
+                    tbodyEl.innerHTML = `<tr><td colspan="7" style="color:var(--text-light);">No records found in Incoming Expat Employee Portal.</td></tr>`;
+                    return;
+                }
+
+                let sumChecking = 0;
+                let sumForId = 0;
+                let sumCompleted = 0;
+                let sumVip = 0;
+                let sumCancel = 0;
+                let sumGrand = 0;
+
+                tbodyEl.innerHTML = "";
+                sections.forEach(sec => {
+                    const s = sectionStats[sec];
+                    const rowTotal = s.CHECKING + s["FOR ID"] + s.COMPLETED + s.VIP + s.CANCEL + s.OTHER;
+
+                    sumChecking += s.CHECKING;
+                    sumForId += s["FOR ID"];
+                    sumCompleted += s.COMPLETED;
+                    sumVip += s.VIP;
+                    sumCancel += s.CANCEL;
+                    sumGrand += rowTotal;
+
+                    tbodyEl.innerHTML += `
+                        <tr>
+                            <td style="font-weight:bold; text-align:left;">${escapeHtml(sec)}</td>
+                            <td style="font-weight:bold; color:#d97706;">${s.CHECKING}</td>
+                            <td style="font-weight:bold; color:#2563eb;">${s["FOR ID"]}</td>
+                            <td style="font-weight:bold; color:#059669;">${s.COMPLETED}</td>
+                            <td style="font-weight:bold; color:#7c3aed;">${s.VIP}</td>
+                            <td style="font-weight:bold; color:#dc2626;">${s.CANCEL}</td>
+                            <td class="val-total">${rowTotal}</td>
+                        </tr>
+                    `;
+                });
+
+                tbodyEl.innerHTML += `
+                    <tr style="background-color: #e0f2fe; font-weight: bold;">
+                        <td style="text-align: left; color: #0369a1;">TOTAL INCOMING EXPAT COUNTS (${sections.length} Section${sections.length > 1 ? 's' : ''})</td>
+                        <td style="color:#d97706;">${sumChecking}</td>
+                        <td style="color:#2563eb;">${sumForId}</td>
+                        <td style="color:#059669;">${sumCompleted}</td>
+                        <td style="color:#7c3aed;">${sumVip}</td>
+                        <td style="color:#dc2626;">${sumCancel}</td>
+                        <td class="val-total">${sumGrand}</td>
+                    </tr>
+                `;
+            } catch (e) {
+                tbodyEl.innerHTML = `<tr><td colspan="7" style="color:var(--error);">Error loading incoming expat counts: ${e.message}</td></tr>`;
+            }
+        };
+
         async function loadCloudOpsDashboardCounts() {
+            loadIncomingExpatStatusCountsPerSection();
             const officeTbody = document.getElementById('ops-summary-table-body');
             const companyTbody = document.getElementById('ops-company-table-body');
             const expatTbody = document.getElementById('ops-expat-only-table-body');
