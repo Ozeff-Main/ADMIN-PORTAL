@@ -576,7 +576,7 @@
                 <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-top: 28px; border-bottom: 2px solid #c7d2fe; padding-bottom: 8px;">
                     <div>
                         <h3 style="margin:0; color: #4338ca;">🗂️ Group of Sections — Cross-Portal Headcount &amp; Pipeline Summary</h3>
-                        <span style="font-size:12px; color:var(--text-light);">Combines <strong>Active &amp; On Leave</strong> (Combined Office/Section table), <strong>Resigned / Inactive</strong> (Resigned, Runaway, Blocklisted &amp; Terminated from uploaded Excel), <strong>Pending for ID</strong> (Incoming Expat Portal <code>FOR ID</code>), and <strong>Total Allotted Headcounts</strong> per Group.</span>
+                        <span style="font-size:12px; color:var(--text-light);">Excludes rows tagged with <strong>SPTC</strong> in the <code>Tags</code> column. Combines <strong>Active &amp; On Leave</strong> (Expat), <strong>Balance</strong>, <strong>Total Allotted Headcounts</strong>, <strong>Resigned / Inactive</strong> (Resigned, Runaway, Blocklisted &amp; Terminated from uploaded Excel), and <strong>Pending for ID</strong> (Incoming Expat Portal <code>FOR ID</code>).</span>
                     </div>
                     <button class="btn" style="padding: 6px 12px; font-size:12px; background-color: #4338ca;" onclick="loadIncomingExpatStatusCountsPerSection()">🔄 Refresh Cross-Portal Table</button>
                 </div>
@@ -587,13 +587,14 @@
                                 <th style="background-color: #4338ca;">Group Name</th>
                                 <th style="background-color: #4338ca;">Included Offices / Sections</th>
                                 <th style="background-color: #4338ca;">Expat Count (Active &amp; On Leave)</th>
+                                <th style="background-color: #4338ca;">Balance</th>
+                                <th style="background-color: #4338ca;">Total Allotted Headcounts</th>
                                 <th style="background-color: #4338ca;">Resigned Counts (Resigned, Runaway, Blocklisted &amp; Terminated)</th>
                                 <th style="background-color: #4338ca;">Pending for ID Counts</th>
-                                <th style="background-color: #4338ca;">Total Allotted Headcounts</th>
                             </tr>
                         </thead>
                         <tbody id="ops-group-cross-portal-table-body">
-                            <tr><td colspan="6" style="color:var(--text-light);">No section groups created yet. Click "➕ Add / Edit Section Group" above to set up a group.</td></tr>
+                            <tr><td colspan="7" style="color:var(--text-light);">No section groups created yet. Click "➕ Add / Edit Section Group" above to set up a group.</td></tr>
                         </tbody>
                     </table>
                 </div>
@@ -2397,6 +2398,7 @@ ID NAME: ${rec.idName || "N/A"}`;
         let cachedOfficeNonSptcExpatMap = {};
         let cachedOfficeSptcExpatMap = {};
         let cachedOfficeResignedExpatMap = {};
+        let cachedOfficeNonSptcResignedExpatMap = {};
         let cachedIncomingExpatSectionStats = {};
         let cachedCompanyCountsMap = {};
         let cachedSectionGroups = []; // [{ id, name, sections: [...], allottedHeadcounts }]
@@ -2914,18 +2916,22 @@ ID NAME: ${rec.idName || "N/A"}`;
                 }
             }
 
-            // 3. Render Cross-Portal Group of Sections Summary Table
+            // 3. Render Cross-Portal Group of Sections Summary Table (Excludes SPTC)
             const crossPortalTbodyEl = document.getElementById('ops-group-cross-portal-table-body');
             if (crossPortalTbodyEl) {
                 crossPortalTbodyEl.innerHTML = "";
                 if (!cachedSectionGroups || cachedSectionGroups.length === 0) {
-                    crossPortalTbodyEl.innerHTML = `<tr><td colspan="6" style="color:var(--text-light);">No section groups created yet. Click "➕ Add / Edit Section Group" above to set up a group.</td></tr>`;
+                    crossPortalTbodyEl.innerHTML = `<tr><td colspan="7" style="color:var(--text-light);">No section groups created yet. Click "➕ Add / Edit Section Group" above to set up a group.</td></tr>`;
                 } else {
-                    // Build case-insensitive lookup maps for resigned counts and incoming expat FOR ID counts
+                    const hasResignedTagBreakdown = Object.keys(cachedOfficeNonSptcResignedExpatMap || {}).length > 0;
+                    const resignedSourceMap = hasResignedTagBreakdown
+                        ? cachedOfficeNonSptcResignedExpatMap
+                        : (cachedOfficeResignedExpatMap || {});
+
                     const resignedLookup = {};
-                    Object.keys(cachedOfficeResignedExpatMap || {}).forEach(k => {
+                    Object.keys(resignedSourceMap).forEach(k => {
                         const norm = String(k).trim().toUpperCase();
-                        resignedLookup[norm] = (resignedLookup[norm] || 0) + Number(cachedOfficeResignedExpatMap[k] || 0);
+                        resignedLookup[norm] = (resignedLookup[norm] || 0) + Number(resignedSourceMap[k] || 0);
                     });
 
                     const pendingForIdLookup = {};
@@ -2935,13 +2941,13 @@ ID NAME: ${rec.idName || "N/A"}`;
                         pendingForIdLookup[norm] = (pendingForIdLookup[norm] || 0) + Number(bucket["FOR ID"] || 0);
                     });
 
-                    let totalCrossCombinedExpat = 0;
+                    let totalCrossExpat = 0;
                     let totalCrossResigned = 0;
                     let totalCrossPendingForId = 0;
                     let totalCrossAllotted = 0;
 
                     cachedSectionGroups.forEach(group => {
-                        let grpCombinedExpat = 0;
+                        let grpExpat = 0;
                         let grpResigned = 0;
                         let grpPendingForId = 0;
                         const included = group.sections || [];
@@ -2949,39 +2955,48 @@ ID NAME: ${rec.idName || "N/A"}`;
 
                         included.forEach(sec => {
                             const bucket = normalizeStoredBucket(cachedOfficeCountsMap[sec]);
-                            grpCombinedExpat += bucket.expat;
+                            if (hasTagBreakdown) {
+                                grpExpat += Number(cachedOfficeNonSptcExpatMap[sec] || 0);
+                            } else {
+                                grpExpat += bucket.expat;
+                            }
 
                             const normSec = String(sec).trim().toUpperCase();
                             grpResigned += Number(resignedLookup[normSec] || 0);
                             grpPendingForId += Number(pendingForIdLookup[normSec] || 0);
                         });
 
-                        totalCrossCombinedExpat += grpCombinedExpat;
+                        totalCrossExpat += grpExpat;
                         totalCrossResigned += grpResigned;
                         totalCrossPendingForId += grpPendingForId;
                         totalCrossAllotted += allotted;
 
                         const badgesHtml = included.map(s => `<span class="remark-tag" style="margin:2px;">${escapeHtml(s)}</span>`).join(" ");
+                        const grpBalanceHtml = formatBalanceBadge(grpExpat, allotted);
 
                         crossPortalTbodyEl.innerHTML += `
                             <tr>
                                 <td style="font-weight:bold; text-align:left; color:#4338ca;">${escapeHtml(group.name)}</td>
                                 <td style="text-align:left; max-width:320px;">${badgesHtml}</td>
-                                <td class="val-active">${grpCombinedExpat}</td>
+                                <td class="val-active">${grpExpat}</td>
+                                <td style="white-space:nowrap;">${grpBalanceHtml}</td>
+                                <td style="font-weight:bold; color:#334155;">${allotted}</td>
                                 <td style="font-weight:bold; color:#dc2626;">${grpResigned}</td>
                                 <td style="font-weight:bold; color:#2563eb;">${grpPendingForId}</td>
-                                <td style="font-weight:bold; color:#334155;">${allotted}</td>
                             </tr>
                         `;
                     });
 
+                    const totalCrossBalanceHtml = formatBalanceBadge(totalCrossExpat, totalCrossAllotted);
+
                     crossPortalTbodyEl.innerHTML += `
                         <tr style="background-color: #eef2ff; font-weight: bold;">
                             <td colspan="2" style="text-align: left; color: #4338ca;">TOTAL CROSS-PORTAL COUNTS (${cachedSectionGroups.length} Group${cachedSectionGroups.length > 1 ? 's' : ''})</td>
-                            <td class="val-active">${totalCrossCombinedExpat}</td>
+                            <td class="val-active">${totalCrossExpat}</td>
+                            <td style="white-space:nowrap;">${totalCrossBalanceHtml}</td>
+                            <td style="color:#334155;">${totalCrossAllotted}</td>
                             <td style="color:#dc2626;">${totalCrossResigned}</td>
                             <td style="color:#2563eb;">${totalCrossPendingForId}</td>
-                            <td style="color:#334155;">${totalCrossAllotted}</td>
                         </tr>
                     `;
                 }
@@ -3063,6 +3078,7 @@ ID NAME: ${rec.idName || "N/A"}`;
                 const officeNonSptcExpatMap = {};
                 const officeSptcExpatMap = {};
                 const officeResignedExpatMap = {};
+                const officeNonSptcResignedExpatMap = {};
                 const companyCountsMap = {};
 
                 const getValue = (row, possibleKeys) => {
@@ -3099,6 +3115,10 @@ ID NAME: ${rec.idName || "N/A"}`;
                         if (isExpat) {
                             if (typeof officeResignedExpatMap[office] === 'undefined') officeResignedExpatMap[office] = 0;
                             officeResignedExpatMap[office] += 1;
+                            if (!isSptc) {
+                                if (typeof officeNonSptcResignedExpatMap[office] === 'undefined') officeNonSptcResignedExpatMap[office] = 0;
+                                officeNonSptcResignedExpatMap[office] += 1;
+                            }
                         }
                         return;
                     }
@@ -3134,6 +3154,7 @@ ID NAME: ${rec.idName || "N/A"}`;
                     nonSptcExpatData: officeNonSptcExpatMap,
                     sptcExpatData: officeSptcExpatMap,
                     resignedExpatData: officeResignedExpatMap,
+                    nonSptcResignedExpatData: officeNonSptcResignedExpatMap,
                     companyData: companyCountsMap,
                     meta: metaData
                 });
@@ -3142,6 +3163,8 @@ ID NAME: ${rec.idName || "N/A"}`;
                 cachedOfficeNonSptcExpatMap = officeNonSptcExpatMap;
                 cachedOfficeSptcExpatMap = officeSptcExpatMap;
                 cachedOfficeResignedExpatMap = officeResignedExpatMap;
+                cachedOfficeNonSptcResignedExpatMap = officeNonSptcResignedExpatMap;
+                cachedOfficeNonSptcResignedExpatMap = officeNonSptcResignedExpatMap;
                 cachedCompanyCountsMap = companyCountsMap;
 
                 statusEl.textContent = `Dashboard counts successfully calculated and saved to cloud!`;
@@ -3277,6 +3300,7 @@ ID NAME: ${rec.idName || "N/A"}`;
                 let officeNonSptcExpatMap = {};
                 let officeSptcExpatMap = {};
                 let officeResignedExpatMap = {};
+                let officeNonSptcResignedExpatMap = {};
                 let companyCountsMap = null;
                 let metaData = null;
                 let loadedGroups = [];
@@ -3289,6 +3313,7 @@ ID NAME: ${rec.idName || "N/A"}`;
                         officeNonSptcExpatMap = rawDoc.nonSptcExpatData || {};
                         officeSptcExpatMap = rawDoc.sptcExpatData || {};
                         officeResignedExpatMap = rawDoc.resignedExpatData || {};
+                        officeNonSptcResignedExpatMap = rawDoc.nonSptcResignedExpatData || {};
                         companyCountsMap = rawDoc.companyData || {};
                         metaData = rawDoc.meta;
                     } else if (d.id === "section_groups") {
@@ -3306,6 +3331,7 @@ ID NAME: ${rec.idName || "N/A"}`;
                     cachedOfficeNonSptcExpatMap = {};
                     cachedOfficeSptcExpatMap = {};
                     cachedOfficeResignedExpatMap = {};
+                    cachedOfficeNonSptcResignedExpatMap = {};
                     cachedCompanyCountsMap = {};
                     populateOpsOfficeFilter({});
                     officeTbody.innerHTML = `<tr><td colspan="4" style="color:var(--text-light);">No cloud counts recorded yet. Upload an Excel roster file above.</td></tr>`;
