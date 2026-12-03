@@ -1835,15 +1835,35 @@
                 return;
             }
 
-            let html = '<div style="display: flex; flex-wrap: wrap; gap: 8px;">';
+            let html = '<div style="display: flex; flex-direction: column; gap: 6px;">';
             selectedExpatMap.forEach((rec, id) => {
-                const name = rec.name || `ID: ${id.substring(0,6)}...`;
-                const passport = rec.passportNumber || '';
+                const section = (rec.section || 'N/A').toUpperCase();
+                const name = (rec.name || `ID: ${id.substring(0,6)}...`).toUpperCase();
+                const tmsId = (rec.tmsIdNumber || 'N/A').toUpperCase();
+                const idProcessStatus = (rec.idProcessStatus || 'CHECKING').toUpperCase();
+
+                const rawRegStatus = (rec.registrationStatus || 'PENDING').toUpperCase();
+                let regStatusDisplay = 'FOR REG.';
+                if (rawRegStatus === 'COMPLETE TMS REGISTRATION' || rawRegStatus === 'COMPLETE TMS REG.') {
+                    regStatusDisplay = 'COMPLETE TMS REG.';
+                } else if (rawRegStatus === 'DONE REGISTER' || rawRegStatus === 'DONE REG.') {
+                    regStatusDisplay = 'DONE REG.';
+                }
+
+                const uniformSize = (rec.uniformSize || 'M').toUpperCase();
+                const laceIssued = rec.laceStatus ? 'YES' : 'NO';
+                const uniformIssued = rec.uniformStatus ? 'YES' : 'NO';
+                const drugTest = (rec.drugTest || 'NOT PAID YET').toUpperCase();
+
+                const lineText = `${section} - ${name} (${tmsId}) [${idProcessStatus}] [${regStatusDisplay}] [${uniformSize}] [${laceIssued}] [${uniformIssued}] [${drugTest}]`;
+
                 html += `
-                    <div style="background: white; border: 1px solid var(--border); padding: 6px 12px; border-radius: 6px; display: flex; align-items: center; gap: 8px; font-weight: 600;">
-                        <span>👤 ${escapeHtml(name)} (${escapeHtml(passport)})</span>
-                        <button class="btn btn-clear" style="padding: 2px 6px; font-size: 11px;" onclick="openExpatEditModal('${id}')">✏️ Edit</button>
-                        <button class="btn btn-danger" style="padding: 2px 6px; font-size: 11px;" onclick="removeQuickSelection('${id}')">✕</button>
+                    <div style="background: white; border: 1px solid var(--border); padding: 6px 12px; border-radius: 6px; display: flex; align-items: center; justify-content: space-between; gap: 10px; font-weight: 600;">
+                        <span style="font-family: monospace; font-size: 13px;">👤 ${escapeHtml(lineText)}</span>
+                        <div style="display: flex; align-items: center; gap: 6px; flex-shrink: 0;">
+                            <button class="btn btn-clear" style="padding: 2px 8px; font-size: 11px;" onclick="openExpatEditModal('${id}')">✏️ Edit</button>
+                            <button class="btn btn-danger" style="padding: 2px 8px; font-size: 11px;" onclick="removeQuickSelection('${id}')">✕</button>
+                        </div>
                     </div>
                 `;
             });
