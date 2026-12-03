@@ -587,10 +587,10 @@
                                 <th style="background-color: #4338ca;">Group Name</th>
                                 <th style="background-color: #4338ca;">Included Offices / Sections</th>
                                 <th style="background-color: #4338ca;">Expat Count (Active &amp; On Leave)</th>
-                                <th style="background-color: #4338ca;">Balance</th>
-                                <th style="background-color: #4338ca;">Total Allotted Headcounts</th>
                                 <th style="background-color: #4338ca;">Resigned Counts (Resigned, Runaway, Blocklisted &amp; Terminated)</th>
                                 <th style="background-color: #4338ca;">Pending for ID Counts</th>
+                                <th style="background-color: #4338ca;">Total Allotted Headcounts</th>
+                                <th style="background-color: #4338ca;">Balance</th>
                             </tr>
                         </thead>
                         <tbody id="ops-group-cross-portal-table-body">
@@ -2979,10 +2979,10 @@ ID NAME: ${rec.idName || "N/A"}`;
                                 <td style="font-weight:bold; text-align:left; color:#4338ca;">${escapeHtml(group.name)}</td>
                                 <td style="text-align:left; max-width:320px;">${badgesHtml}</td>
                                 <td class="val-active">${grpExpat}</td>
-                                <td style="white-space:nowrap;">${grpBalanceHtml}</td>
-                                <td style="font-weight:bold; color:#334155;">${allotted}</td>
                                 <td style="font-weight:bold; color:#dc2626;">${grpResigned}</td>
                                 <td style="font-weight:bold; color:#2563eb;">${grpPendingForId}</td>
+                                <td style="font-weight:bold; color:#334155;">${allotted}</td>
+                                <td style="white-space:nowrap;">${grpBalanceHtml}</td>
                             </tr>
                         `;
                     });
@@ -2993,10 +2993,10 @@ ID NAME: ${rec.idName || "N/A"}`;
                         <tr style="background-color: #eef2ff; font-weight: bold;">
                             <td colspan="2" style="text-align: left; color: #4338ca;">TOTAL CROSS-PORTAL COUNTS (${cachedSectionGroups.length} Group${cachedSectionGroups.length > 1 ? 's' : ''})</td>
                             <td class="val-active">${totalCrossExpat}</td>
-                            <td style="white-space:nowrap;">${totalCrossBalanceHtml}</td>
-                            <td style="color:#334155;">${totalCrossAllotted}</td>
                             <td style="color:#dc2626;">${totalCrossResigned}</td>
                             <td style="color:#2563eb;">${totalCrossPendingForId}</td>
+                            <td style="color:#334155;">${totalCrossAllotted}</td>
+                            <td style="white-space:nowrap;">${totalCrossBalanceHtml}</td>
                         </tr>
                     `;
                 }
